@@ -1669,7 +1669,7 @@ wheels = [
 
 [[package]]
 name = "pyjabber"
-version = "0.5.0"
+version = "0.5.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiofiles" },
@@ -1687,9 +1687,9 @@ dependencies = [
     { name = "uvloop", marker = "sys_platform != 'win32'" },
     { name = "winloop", marker = "sys_platform == 'win32'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/41/e3/3a5205a3810a7399cef03a5b58b480a47e6803c0a94339c8ea7d061b7afa/pyjabber-0.5.0.tar.gz", hash = "sha256:a958e49349fbca3eef16ef64d7f3c1cc4cadfeaf39440c034d252687c281d975", size = 990976, upload-time = "2026-12-03T02:05:10.971Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/bd/94/34bdff9b5b6cde71c8ecaedc0affb93c3365d2f25e66816fc0a1c0a56387/pyjabber-0.5.1.tar.gz", hash = "sha256:e93c2ba1439368f8d248cb7841365186220931cd4ffadbf3919822995ca536fc", size = 991022, upload-time = "2026-12-05T12:27:53.048Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0c/f8/9118ecf7cffb3b86701096512459704e58c7ef0ab2def2c028f636d49fb0/pyjabber-0.5.0-py3-none-any.whl", hash = "sha256:c1801e13b27544706b621152b7130f7a2e1faa69e0ab526a3513a69f3edc89da", size = 1017429, upload-time = "2026-12-03T02:05:09.226Z" },
+    { url = "https://files.pythonhosted.org/packages/06/7b/3c733f1a5dcc2ba00893ed7ef28cd969c14440e95aafd6862cc1e127775c/pyjabber-0.5.1-py3-none-any.whl", hash = "sha256:336dc12927253e2d5332938203c139c43a4e255c46de15d60fe91e7846a0e387", size = 1017505, upload-time = "2026-12-05T12:27:51.886Z" },
 ]
 
 [[package]]
@@ -1995,7 +1995,7 @@ requires-dist = [
     { name = "coverage", marker = "extra == 'dev'", specifier = "==7.16.2" },
     { name = "factory-boy", marker = "extra == 'dev'", specifier = "==3.3.3" },
     { name = "loguru", specifier = ">=0.7.0" },
-    { name = "pyjabber", marker = "extra == 'dev'", specifier = ">=0.5.0" },
+    { name = "pyjabber", marker = "extra == 'dev'", specifier = ">=0.5.1" },
     { name = "pytest", marker = "extra == 'dev'", specifier = "==9.2.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = "==1.5.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.17.6" },
