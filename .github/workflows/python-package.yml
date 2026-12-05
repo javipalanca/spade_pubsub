@@ -36,8 +36,8 @@ jobs:
         run: uv sync --extra dev
       - name: Lint
         run: |
-          uv run ruff check spade_pubsub tests
-          uv run ruff format --check spade_pubsub tests
+          uv run ruff check spade_pubsub tests examples
+          uv run ruff format --check spade_pubsub tests examples
 
   test:
     runs-on: ${{ matrix.os }}

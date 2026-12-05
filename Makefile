@@ -32,6 +32,7 @@ clean: clean-build clean-pyc clean-test ## remove all build, test, coverage and 
 
 clean-build: ## remove build artifacts
 	rm -fr build/
+	rm -fr site/
 	rm -fr dist/
 	rm -fr .eggs/
 	find . -name '*.egg-info' -exec rm -fr {} +
@@ -52,11 +53,11 @@ install-dev: ## create the development environment (.venv) with uv
 	uv sync --extra dev
 
 lint: ## check style with ruff
-	uv run ruff check spade_pubsub tests
-	uv run ruff format --check spade_pubsub tests
+	uv run ruff check spade_pubsub tests examples
+	uv run ruff format --check spade_pubsub tests examples
 
 format: ## format code with ruff
-	uv run ruff format spade_pubsub tests
+	uv run ruff format spade_pubsub tests examples
 
 test: ## run tests quickly with the default Python (they start their own XMPP server)
 	uv run pytest
@@ -73,13 +74,11 @@ coverage: ## check code coverage quickly with the default Python
 	uv run coverage html
 	$(BROWSER) htmlcov/index.html
 
-docs: ## generate Sphinx HTML documentation, including API docs
-	rm -f docs/spade_pubsub.rst
-	rm -f docs/modules.rst
-	uv run --extra docs sphinx-apidoc -o docs/ spade_pubsub
-	uv run --extra docs $(MAKE) -C docs clean
-	uv run --extra docs $(MAKE) -C docs html
-	$(BROWSER) docs/_build/html/index.html
+docs: ## build the documentation (MkDocs, strict: a warning fails) into site/
+	uv run --extra docs mkdocs build --strict
+
+servedocs: ## serve the documentation at http://127.0.0.1:8000, rebuilding it on changes
+	uv run --extra docs mkdocs serve
 
 dist: clean ## builds source and wheel package
 	uv build
