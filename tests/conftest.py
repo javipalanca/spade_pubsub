@@ -1,26 +1,29 @@
 import asyncio
-import pytest
+import contextlib
+
 import pytest_asyncio
-
 from loguru import logger
-from pyjabber.server import Server, Parameters
+from pyjabber.server import Parameters, Server
 
 
-@pytest.fixture(scope="module", autouse=True)
-def cleanup(request):
-    pass
-
-
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(scope="session")
 async def server():
-    logger.remove()
+    """An XMPP server (PyJabber, in-memory database) for the whole test session.
 
-    server = Server(Parameters(database_in_memory=True))
-
-    task = asyncio.create_task(server.start())
-    yield
+    The tests run in the session event loop (``asyncio_default_test_loop_scope``),
+    so they can share it: starting a server per test leaves its ports in use.
+    """
+    logger.remove()  # Silent server
+    xmpp_server = Server(Parameters(database_in_memory=True))
+    task = asyncio.create_task(xmpp_server.start())
+    ready = asyncio.create_task(xmpp_server.ready.wait())
+    await asyncio.wait({task, ready}, timeout=10, return_when=asyncio.FIRST_COMPLETED)
+    if not ready.done():
+        ready.cancel()
+        task.cancel()
+        raise RuntimeError("The XMPP server could not start")
+    yield xmpp_server
     task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    # bounded: a connection left open by a failed test must not hang the session
+    with contextlib.suppress(asyncio.CancelledError, asyncio.TimeoutError):
+        await asyncio.wait_for(task, 10)
