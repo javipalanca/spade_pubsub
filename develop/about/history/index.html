@@ -971,10 +971,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#040-unreleased" class="md-nav__link">
+  <a href="#040-2026-12-05" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.4.0 (unreleased)
+        0.4.0 (2026-12-05)
       
     </span>
   </a>
@@ -1079,10 +1079,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#040-unreleased" class="md-nav__link">
+  <a href="#040-2026-12-05" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.4.0 (unreleased)
+        0.4.0 (2026-12-05)
       
     </span>
   </a>
@@ -1170,8 +1170,9 @@
 
 
 <h1 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h1>
-<h2 id="040-unreleased">0.4.0 (unreleased)<a class="headerlink" href="#040-unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="040-2026-12-05">0.4.0 (2026-12-05)<a class="headerlink" href="#040-2026-12-05" title="Permanent link">&para;</a></h2>
 <ul>
+<li>Requires SPADE 4.2 (Python 3.11 to 3.14).</li>
 <li>Fix publishing: the text payload was sent with a duplicated <code>xmlns</code>, so the server could not parse it and the
   request timed out. An XML element payload is now sent as it is.</li>
 <li>Fix <code>get_node_subscriptions</code>: it asked for the agent's own subscriptions instead of the subscribers of the node
@@ -1182,7 +1183,6 @@
   list.</li>
 <li><code>publish</code> returns the ID of the item also when it is given.</li>
 <li>The plugin hook no longer hides <code>AttributeError</code> raised inside the agent's hooks.</li>
-<li>Python 3.11 to 3.14 (as SPADE 4.2).</li>
 <li>Packaging with <code>pyproject.toml</code> and <a href="https://docs.astral.sh/uv/">uv</a> (<code>uv.lock</code>): <code>setup.py</code>, <code>setup.cfg</code>,
   <code>requirements*.txt</code>, tox and Travis removed. The development and documentation dependencies are the <code>dev</code> and
   <code>docs</code> extras.</li>
