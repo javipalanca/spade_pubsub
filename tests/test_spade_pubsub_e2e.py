@@ -1,269 +1,242 @@
-#!/usr/bin/env python
+"""End-to-end tests of `spade_pubsub` against a PyJabber server."""
 
-"""Tests for `spade_pubsub` package."""
-import pytest
-
+import asyncio
 from uuid import uuid4
+from xml.etree.ElementTree import Element
+
+import pytest
 from spade.behaviour import OneShotBehaviour
+
+from spade_pubsub.pubsub import PAYLOAD_NAMESPACE
+
 from .factories import PubSubAgentFactory
 
-
 XMPP_SERVER = "localhost"
-AGENT_DOMAIN = 'localhost'
-
-AGENT_JID = f"pubsuba@{AGENT_DOMAIN}"
-AGENT_JID_2 = f"pubsubb@{AGENT_DOMAIN}"
+OWNER_JID = f"pubsub_owner@{XMPP_SERVER}"
+SUBSCRIBER_JID = f"pubsub_subscriber@{XMPP_SERVER}"
 PUBSUB_JID = f"pubsub.{XMPP_SERVER}"
-TEST_NODE = "Test_Node"
-ITEM_ID = str(uuid4())
 TEST_PAYLOAD = "Testing"
 TEST_PAYLOAD2 = "Testing2"
+EVENT_TIMEOUT = 5
 
 
-@pytest.mark.asyncio
-async def test_delete_node(server):
-    class DeleteNodeBehaviour(OneShotBehaviour):
-        async def run(self):
-            self.agent.client.register_plugin('xep_0004')
-            config_form = self.agent.client.plugin["xep_0004"].make_form(ftype="submit")
-            config_form.addField('pubsub#persist_items', value=True)
-
-            try:
-                await self.agent.pubsub.create(PUBSUB_JID, TEST_NODE, config_form)
-            except Exception as e:
-                print(f"{e}: Node already existed.")
-            await self.agent.pubsub.delete(PUBSUB_JID, TEST_NODE)
-            result = await self.agent.pubsub.get_nodes(PUBSUB_JID)
-            self.kill(exit_code=result)
-
-    agent = PubSubAgentFactory(jid=AGENT_JID)
-
+@pytest.fixture
+async def owner(server):
+    agent = PubSubAgentFactory(jid=OWNER_JID)
     await agent.start(auto_register=True)
-    assert agent.is_alive() is True
-
-    behaviour = DeleteNodeBehaviour()
-    agent.add_behaviour(behaviour)
-    await behaviour.join()
-
-    assert len(behaviour.exit_code) == 0
-
+    yield agent
     await agent.stop()
-    assert agent.is_alive() is False
 
 
-@pytest.mark.asyncio
-async def test_create_node(server):
-    agent = PubSubAgentFactory(jid=AGENT_JID)
-
+@pytest.fixture
+async def subscriber(server):
+    agent = PubSubAgentFactory(jid=SUBSCRIBER_JID)
     await agent.start(auto_register=True)
-    assert agent.is_alive() is True
-
-    class CreateNodeBehaviour(OneShotBehaviour):
-        async def run(self):
-            await self.agent.pubsub.create(PUBSUB_JID, TEST_NODE)
-            result = await self.agent.pubsub.get_nodes(PUBSUB_JID)
-            await self.agent.pubsub.delete(PUBSUB_JID, TEST_NODE)
-            self.kill(exit_code=result)
-
-    behaviour = CreateNodeBehaviour()
-    agent.add_behaviour(behaviour)
-    await behaviour.join()
-
-    assert len(behaviour.exit_code) > 0
-
-    node = behaviour.exit_code[0]
-    assert node['jid'] == 'pubsub.localhost'
-    assert node['node'] == 'Test_Node'
-    assert node['name'] == 'leaf'
-
+    yield agent
     await agent.stop()
-    assert agent.is_alive() is False
 
 
-@pytest.mark.asyncio
-async def test_purge_node(server):
-    agent = PubSubAgentFactory(jid=AGENT_JID)
-
-    await agent.start(auto_register=True)
-    assert agent.is_alive() is True
-
-    agent.client.register_plugin('xep_0004')
-    config_form = agent.client.plugin["xep_0004"].make_form(ftype="submit")
-    config_form.addField('pubsub#persist_items', value=True)
-
-    class PurgeNodeBehaviour(OneShotBehaviour):
-        async def run(self):
-            await self.agent.pubsub.create(PUBSUB_JID, TEST_NODE, config_form)
-            await self.agent.pubsub.publish(PUBSUB_JID, TEST_NODE, TEST_PAYLOAD)
-            await self.agent.pubsub.publish(PUBSUB_JID, TEST_NODE, TEST_PAYLOAD2)
-            result1 = await self.agent.pubsub.get_items(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.purge(PUBSUB_JID, TEST_NODE )
-            result2 = await self.agent.pubsub.get_items(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.delete(PUBSUB_JID, TEST_NODE)
-            self.kill(exit_code=(result1, result2))
-
-    behaviour = PurgeNodeBehaviour()
-    agent.add_behaviour(behaviour)
-    await behaviour.join()
-
-    before, after = behaviour.exit_code
-    assert len(before) == 2
-    assert TEST_PAYLOAD in [i[1].text for i in before]
-    assert TEST_PAYLOAD2 in [i[1].text for i in before]
-    assert len(after) == 0
-
-    await agent.stop()
-    assert agent.is_alive() is False
+@pytest.fixture
+async def node(owner):
+    """A node created by the owner, deleted at the end of the test."""
+    name = await owner.pubsub.create(PUBSUB_JID, f"node-{uuid4()}")
+    assert name is not None
+    yield name
+    await owner.pubsub.delete(PUBSUB_JID, name)
 
 
-@pytest.mark.asyncio
-async def test_subscribe_to_node(server):
-    agent = PubSubAgentFactory(jid=AGENT_JID)
-
-    await agent.start(auto_register=True)
-    assert agent.is_alive() is True
-
-    class SubscribeBehaviour(OneShotBehaviour):
-        async def run(self):
-            await self.agent.pubsub.create(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.subscribe(PUBSUB_JID, TEST_NODE)
-            result = await self.agent.pubsub.get_node_subscriptions(
-                target_jid=PUBSUB_JID, target_node=TEST_NODE
-            )
-            await self.agent.pubsub.delete(PUBSUB_JID, TEST_NODE)
-            self.kill(exit_code=result)
-
-    behaviour = SubscribeBehaviour()
-    agent.add_behaviour(behaviour)
-    await behaviour.join()
-
-    assert len(behaviour.exit_code) == 1
-    assert behaviour.exit_code[0] == AGENT_JID
-
-    await agent.stop()
-    assert agent.is_alive() is False
+def config_form(agent):
+    form = agent.client.plugin["xep_0004"].make_form(ftype="submit")
+    form.addField(
+        "FORM_TYPE",
+        ftype="hidden",
+        value="http://jabber.org/protocol/pubsub#node_config",
+    )
+    form.addField("pubsub#persist_items", value=True)
+    return form
 
 
-@pytest.mark.asyncio
-async def test_unsubscribe_from_node(server):
-    agent = PubSubAgentFactory(jid=AGENT_JID)
-
-    await agent.start(auto_register=True)
-    assert agent.is_alive() is True
-
-    class SubscribeBehaviour(OneShotBehaviour):
-        async def run(self):
-            await self.agent.pubsub.create(PUBSUB_JID, TEST_NODE)
-            subid = await self.agent.pubsub.subscribe(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.unsubscribe(PUBSUB_JID, TEST_NODE, AGENT_JID, subid)
-            result = await self.agent.pubsub.get_node_subscriptions(
-                PUBSUB_JID, TEST_NODE
-            )
-            await self.agent.pubsub.delete(PUBSUB_JID, TEST_NODE)
-            self.kill(exit_code=result)
-
-    behaviour = SubscribeBehaviour()
-    agent.add_behaviour(behaviour)
-    await behaviour.join()
-
-    assert len(behaviour.exit_code) == 0
-
-    await agent.stop()
-    assert agent.is_alive() is False
+async def node_names(agent):
+    return [n["node"] for n in await agent.pubsub.get_nodes(PUBSUB_JID)]
 
 
-@pytest.mark.asyncio
-async def test_notify(server):
-    agent = PubSubAgentFactory(jid=AGENT_JID)
-
-    await agent.start(auto_register=True)
-    assert agent.is_alive() is True
-
-    agent.result = None
-
-    agent.pubsub.set_on_item_published(agent.callback)
-
-    class NotifyBehaviour(OneShotBehaviour):
-        async def run(self):
-            await self.agent.pubsub.create(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.subscribe(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.notify(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.delete(PUBSUB_JID, TEST_NODE)
-
-    behaviour = NotifyBehaviour()
-    agent.add_behaviour(behaviour)
-    await behaviour.join()
-
-    await agent.stop()
-    assert agent.is_alive() is False
+# OWNER USE CASES
 
 
-@pytest.mark.asyncio
-async def test_publish_item(server):
-    agent = PubSubAgentFactory(jid=AGENT_JID)
+async def test_create_node(owner):
+    name = f"node-{uuid4()}"
+    try:
+        assert await owner.pubsub.create(PUBSUB_JID, name) == name
 
-    await agent.start(auto_register=True)
-    assert agent.is_alive() is True
+        nodes = await owner.pubsub.get_nodes(PUBSUB_JID)
+        created = next(n for n in nodes if n["node"] == name)
+        assert created["jid"] == PUBSUB_JID
+    finally:
+        await owner.pubsub.delete(PUBSUB_JID, name)
 
-    agent.pubsub.set_on_item_published(agent.callback)
 
+async def test_create_node_with_config(owner):
+    name = f"node-{uuid4()}"
+    try:
+        assert await owner.pubsub.create(PUBSUB_JID, name, config_form(owner)) == name
+        assert name in await node_names(owner)
+    finally:
+        await owner.pubsub.delete(PUBSUB_JID, name)
+
+
+async def test_delete_node(owner):
+    name = await owner.pubsub.create(PUBSUB_JID, f"node-{uuid4()}")
+    assert name in await node_names(owner)
+
+    await owner.pubsub.delete(PUBSUB_JID, name)
+
+    assert name not in await node_names(owner)
+
+
+async def test_purge_node(owner, node):
+    await owner.pubsub.publish(PUBSUB_JID, node, TEST_PAYLOAD)
+    await owner.pubsub.publish(PUBSUB_JID, node, TEST_PAYLOAD2)
+    before = await owner.pubsub.get_items(PUBSUB_JID, node)
+
+    await owner.pubsub.purge(PUBSUB_JID, node)
+
+    assert sorted(payload.text for _, payload in before) == [
+        TEST_PAYLOAD,
+        TEST_PAYLOAD2,
+    ]
+    assert await owner.pubsub.get_items(PUBSUB_JID, node) == []
+
+
+async def test_owner_gets_the_subscriptions_of_other_agents(owner, subscriber, node):
+    assert await owner.pubsub.get_node_subscriptions(PUBSUB_JID, node) == []
+
+    await subscriber.pubsub.subscribe(PUBSUB_JID, node)
+
+    assert await owner.pubsub.get_node_subscriptions(PUBSUB_JID, node) == [
+        SUBSCRIBER_JID
+    ]
+
+
+# SUBSCRIBER USE CASES
+
+
+async def test_subscribe_to_node(owner, node):
+    await owner.pubsub.subscribe(PUBSUB_JID, node)
+
+    assert await owner.pubsub.get_node_subscriptions(PUBSUB_JID, node) == [OWNER_JID]
+
+
+async def test_unsubscribe_from_node(owner, subscriber, node):
+    subid = await subscriber.pubsub.subscribe(PUBSUB_JID, node)
+    await subscriber.pubsub.unsubscribe(PUBSUB_JID, node, SUBSCRIBER_JID, subid)
+
+    assert await owner.pubsub.get_node_subscriptions(PUBSUB_JID, node) == []
+
+
+async def test_subscriber_is_notified_of_published_items(owner, subscriber, node):
+    notified = asyncio.get_running_loop().create_future()
+
+    def on_published(message):
+        item = message["pubsub_event"]["items"]["item"]
+        if not notified.done():
+            notified.set_result((item["id"], item["payload"]))
+
+    subscriber.pubsub.set_on_item_published(on_published)
+    await subscriber.pubsub.subscribe(PUBSUB_JID, node)
+
+    item_id = await owner.pubsub.publish(PUBSUB_JID, node, TEST_PAYLOAD)
+
+    notified_id, payload = await asyncio.wait_for(notified, EVENT_TIMEOUT)
+    assert notified_id == item_id
+    assert payload.tag == f"{{{PAYLOAD_NAMESPACE}}}payload"
+    assert payload.text == TEST_PAYLOAD
+
+
+async def test_subscriber_is_notified_of_retracted_items(owner, subscriber, node):
+    retracted = asyncio.get_running_loop().create_future()
+
+    def on_retracted(message):
+        if not retracted.done():
+            retracted.set_result(message["pubsub_event"]["items"]["retract"]["id"])
+
+    subscriber.pubsub.set_on_item_retracted(on_retracted)
+    await subscriber.pubsub.subscribe(PUBSUB_JID, node)
+    item_id = await owner.pubsub.publish(PUBSUB_JID, node, TEST_PAYLOAD)
+
+    await owner.pubsub.retract(PUBSUB_JID, node, item_id, notify=True)
+
+    assert await asyncio.wait_for(retracted, EVENT_TIMEOUT) == item_id
+
+
+# PUBLISHER USE CASES
+
+
+async def test_publish_item(owner, node):
+    item_id = await owner.pubsub.publish(PUBSUB_JID, node, TEST_PAYLOAD)
+
+    items = await owner.pubsub.get_items(PUBSUB_JID, node)
+
+    assert item_id
+    assert [(i, payload.text) for i, payload in items] == [(item_id, TEST_PAYLOAD)]
+
+
+async def test_publish_item_with_id(owner, node):
+    item_id = str(uuid4())
+
+    assert (
+        await owner.pubsub.publish(PUBSUB_JID, node, TEST_PAYLOAD, item_id) == item_id
+    )
+    assert [i for i, _ in await owner.pubsub.get_items(PUBSUB_JID, node)] == [item_id]
+
+
+async def test_publish_xml_payload(owner, node):
+    entry = Element("{http://www.w3.org/2005/Atom}entry")
+    title = Element("{http://www.w3.org/2005/Atom}title")
+    title.text = TEST_PAYLOAD
+    entry.append(title)
+
+    await owner.pubsub.publish(PUBSUB_JID, node, entry)
+
+    [(_, payload)] = await owner.pubsub.get_items(PUBSUB_JID, node)
+    assert payload.tag == entry.tag
+    assert payload.find("{http://www.w3.org/2005/Atom}title").text == TEST_PAYLOAD
+
+
+async def test_retract_item(owner, node):
+    item_id = await owner.pubsub.publish(PUBSUB_JID, node, TEST_PAYLOAD)
+    await owner.pubsub.publish(PUBSUB_JID, node, TEST_PAYLOAD2)
+
+    await owner.pubsub.retract(PUBSUB_JID, node, item_id)
+
+    items = await owner.pubsub.get_items(PUBSUB_JID, node)
+    assert [payload.text for _, payload in items] == [TEST_PAYLOAD2]
+
+
+async def test_from_a_behaviour(owner, node):
     class PublishBehaviour(OneShotBehaviour):
         async def run(self):
-            await self.agent.pubsub.create(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.subscribe(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.publish(PUBSUB_JID, TEST_NODE, TEST_PAYLOAD)
-            items = await self.agent.pubsub.get_items(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.delete(PUBSUB_JID, TEST_NODE)
-            self.kill(exit_code=items)
+            await self.agent.pubsub.publish(PUBSUB_JID, node, TEST_PAYLOAD)
+            self.kill(exit_code=await self.agent.pubsub.get_items(PUBSUB_JID, node))
 
     behaviour = PublishBehaviour()
-    agent.add_behaviour(behaviour)
+    owner.add_behaviour(behaviour)
     await behaviour.join()
 
-    assert len(behaviour.exit_code) == 1
-    assert behaviour.exit_code[0][1].text == TEST_PAYLOAD
-
-    await agent.stop()
-    assert agent.is_alive() is False
+    assert [payload.text for _, payload in behaviour.exit_code] == [TEST_PAYLOAD]
 
 
-@pytest.mark.asyncio
-async def test_retract_item(server):
-    agent = PubSubAgentFactory(jid=AGENT_JID)
+# ERRORS: logged, and the operation returns None or an empty list
 
-    await agent.start(auto_register=True)
-    assert agent.is_alive() is True
 
-    agent.client.register_plugin('xep_0004')
-    config_form = agent.client.plugin["xep_0004"].make_form(ftype="submit")
-    config_form.addField('pubsub#persist_items', value=True)
+async def test_errors_return_none_or_empty_lists(owner, subscriber, node):
+    missing = f"missing-{uuid4()}"
 
-    class PublishBehaviour(OneShotBehaviour):
-        async def run(self):
-            await self.agent.pubsub.create(PUBSUB_JID, TEST_NODE, config_form)
-            await self.agent.pubsub.subscribe(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.publish(PUBSUB_JID, TEST_NODE, TEST_PAYLOAD, ITEM_ID)
-            items = await self.agent.pubsub.get_items(PUBSUB_JID, TEST_NODE)
-            self.kill(exit_code=(items))
-
-    publish_behaviour = PublishBehaviour()
-    agent.add_behaviour(publish_behaviour)
-    await publish_behaviour.join()
-
-    assert len(publish_behaviour.exit_code) == 1
-    assert TEST_PAYLOAD == publish_behaviour.exit_code[0][1].text
-
-    class RetractBehaviour(OneShotBehaviour):
-        async def run(self):
-            await self.agent.pubsub.retract(PUBSUB_JID, TEST_NODE, ITEM_ID)
-            items = await self.agent.pubsub.get_items(PUBSUB_JID, TEST_NODE)
-            await self.agent.pubsub.delete(PUBSUB_JID, TEST_NODE)
-            self.kill(exit_code=items)
-
-    retract_behaviour = RetractBehaviour()
-    agent.add_behaviour(retract_behaviour)
-    await retract_behaviour.join()
-    assert len(retract_behaviour.exit_code) == 0
-
-    await agent.stop()
-    assert agent.is_alive() is False
+    # the node exists and belongs to another agent (conflict)
+    assert await subscriber.pubsub.create(PUBSUB_JID, node) is None
+    assert await owner.pubsub.delete(PUBSUB_JID, missing) is None
+    assert await owner.pubsub.get_items(PUBSUB_JID, missing) == []
+    assert await owner.pubsub.get_node_subscriptions(PUBSUB_JID, missing) == []
+    assert await owner.pubsub.publish(PUBSUB_JID, missing, TEST_PAYLOAD) is None
+    assert await subscriber.pubsub.subscribe(PUBSUB_JID, missing) is None
+    # only the owner of a node gets its subscriptions
+    assert await subscriber.pubsub.get_node_subscriptions(PUBSUB_JID, node) == []
