@@ -15,6 +15,7 @@ History
   and ``get_node_subscriptions``). ``get_items`` always returns a list.
 * ``publish`` returns the ID of the item also when it is given.
 * The plugin hook no longer hides ``AttributeError`` raised inside the agent's hooks.
+* Python 3.10 or later is required (as SPADE 4.1).
 * Tests: a single XMPP server per session, notifications with two agents (publish and
   retract), subscribers seen by the owner, XML payloads, errors, and cleanup of the
   nodes when a test fails.
