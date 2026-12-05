@@ -4,9 +4,7 @@ import asyncio
 from uuid import uuid4
 from xml.etree.ElementTree import Element
 
-import pyjabber
 import pytest
-from packaging.version import Version
 from spade.behaviour import OneShotBehaviour
 
 from spade_pubsub.pubsub import PAYLOAD_NAMESPACE
@@ -20,10 +18,6 @@ PUBSUB_JID = f"pubsub.{XMPP_SERVER}"
 TEST_PAYLOAD = "Testing"
 TEST_PAYLOAD2 = "Testing2"
 EVENT_TIMEOUT = 5
-
-# Creating a node with a configuration form (<create/> with <configure/>, XEP-0060
-# §8.1.3) is accepted by PyJabber since 0.5.1.
-PYJABBER_CREATE_AND_CONFIGURE = Version(pyjabber.__version__) >= Version("0.5.1")
 
 
 @pytest.fixture
@@ -81,10 +75,6 @@ async def test_create_node(owner):
         await owner.pubsub.delete(PUBSUB_JID, name)
 
 
-@pytest.mark.skipif(
-    not PYJABBER_CREATE_AND_CONFIGURE,
-    reason="PyJabber < 0.5.1 rejects <create/> with <configure/>",
-)
 async def test_create_node_with_config(owner):
     name = f"node-{uuid4()}"
     try:

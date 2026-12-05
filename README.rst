@@ -25,7 +25,7 @@ SPADE PubSub
     :target: https://pepy.tech/project/spade_pubsub
     :alt: Downloads
 
-.. image:: https://github.com/javipalanca/spade/actions/workflows/python-package.yml/badge.svg
+.. image:: https://github.com/javipalanca/spade_pubsub/actions/workflows/python-package.yml/badge.svg
     :target: https://github.com/javipalanca/spade_pubsub/actions/workflows/python-package.yml
     :alt: Continuous Integration Status
 

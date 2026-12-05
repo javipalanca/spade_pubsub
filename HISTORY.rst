@@ -15,7 +15,13 @@ History
   and ``get_node_subscriptions``). ``get_items`` always returns a list.
 * ``publish`` returns the ID of the item also when it is given.
 * The plugin hook no longer hides ``AttributeError`` raised inside the agent's hooks.
-* Python 3.10 or later is required (as SPADE 4.1).
+* Python 3.11 to 3.14 (as SPADE 4.2).
+* Packaging with ``pyproject.toml`` and `uv <https://docs.astral.sh/uv/>`_ (``uv.lock``):
+  ``setup.py``, ``setup.cfg``, ``requirements*.txt``, tox and Travis removed. The
+  development and documentation dependencies are the ``dev`` and ``docs`` extras.
+* CI with uv: lint, and tests on Linux, macOS and Windows with Python 3.11 to 3.14.
+  Version tags are published to PyPI (Trusted Publishing).
+* Tests with PyJabber 0.5.1 (create and configure a node in one request).
 * Tests: a single XMPP server per session, notifications with two agents (publish and
   retract), subscribers seen by the owner, XML payloads, errors, and cleanup of the
   nodes when a test fails.

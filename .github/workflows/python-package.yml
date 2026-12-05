@@ -1,5 +1,5 @@
-# This workflow will install Python dependencies, run tests and lint with a variety of Python versions
-# For more information see: https://help.github.com/actions/language-and-framework-guides/using-python-with-github-actions
+# Lint and tests on every supported Python version and OS.
+# The tests start their own XMPP server (PyJabber, see tests/conftest.py).
 
 name: Python package
 
@@ -8,137 +8,91 @@ on:
     branches: [ master, develop ]
     tags:
       - "*"
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "**/*.rst"
   pull_request:
     branches:
-      - "*"
+      - "**"  # any base branch, also feature/... (a "*" does not match "/")
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "**/*.rst"
 
 jobs:
 
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-python@v1
+      - uses: actions/checkout@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.12"
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install tox virtualenv ruff
+          version: "0.8.15"
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Set up dependencies
+        run: uv sync --extra dev
       - name: Lint
-        run: "tox -e lint"
+        run: |
+          uv run ruff check spade_pubsub tests
+          uv run ruff format --check spade_pubsub tests
 
   test:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        name:
-          - "ubuntu-py310"
-          - "ubuntu-py311"
-          - "ubuntu-py312"
-
-          - "macos-py310"
-          - "macos-py311"
-          - "macos-py312"
-
-          - "windows-py310"
-          - "windows-py311"
-          - "windows-py312"
-
-        include:
-          - name: "ubuntu-py310"
-            python: "3.10"
-            os: ubuntu-latest
-            tox_env: "py310"
-          - name: "ubuntu-py311"
-            python: "3.11"
-            os: ubuntu-latest
-            tox_env: "py311"
-          - name: "ubuntu-py312"
-            python: "3.12"
-            os: ubuntu-latest
-            tox_env: "py312"
-
-          - name: "macos-py310"
-            python: "3.10"
-            os: macos-latest
-            tox_env: "py310"
-          - name: "macos-py311"
-            python: "3.11"
-            os: macos-latest
-            tox_env: "py311"
-          - name: "macos-py312"
-            python: "3.12"
-            os: macos-latest
-            tox_env: "py312"
-
-          - name: "windows-py310"
-            python: "3.10"
-            os: windows-latest
-            tox_env: "py310"
-          - name: "windows-py311"
-            python: "3.11"
-            os: windows-latest
-            tox_env: "py311"
-          - name: "windows-py312"
-            python: "3.12"
-            os: windows-latest
-            tox_env: "py312"
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    name: test (${{ matrix.os }}, Python ${{ matrix.python }})
 
     steps:
-    - uses: actions/checkout@v2
-    - name: Set up Python ${{ matrix.python }}
-      uses: actions/setup-python@v2
-      with:
-        python-version: ${{ matrix.python }}
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        python -m pip install -r requirements_dev.txt
-        python -m pip install -r requirements.txt
-    - name: Lint with ruff
-      run: |
-        # ruff lint
-        ruff check spade_pubsub
-    - name: Test with pytest
-      run: |
-        pytest
+      - uses: actions/checkout@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.15"
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install ${{ matrix.python }}
+      - name: Set up dependencies
+        run: uv sync --extra dev --python ${{ matrix.python }}
+      - name: Test with pytest
+        run: uv run --python ${{ matrix.python }} pytest -q
 
   coverage:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
     steps:
-    - uses: actions/checkout@v2
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v4
-      with:
-        python-version: ${{ matrix.python-version }}
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        python -m pip install -r requirements_dev.txt
-        python -m pip install -r requirements.txt
-    - name: Run coverage
-      run: |
-        coverage erase
-        coverage run --source=spade_pubsub -m pytest
-    - name: Coveralls
-      uses: javipalanca/coveralls-python-action@develop
-      with:
-        parallel: true
-        flag-name: Unit Test
-    - name: Send coverage report to codecov
-      uses: codecov/codecov-action@v1
+      - uses: actions/checkout@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.15"
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Set up dependencies
+        run: uv sync --extra dev
+      - name: Run coverage
+        run: |
+          uv run coverage erase
+          uv run coverage run --source=spade_pubsub -m pytest -q
+          uv run coverage report -m
+          uv run coverage xml -o coverage.xml
+      - name: Coveralls
+        uses: javipalanca/coveralls-python-action@develop
+        with:
+          parallel: true
+          flag-name: Unit Test
+      - name: Send coverage report to codecov
+        uses: codecov/codecov-action@v5
 
   coveralls_finish:
     needs: coverage
     runs-on: ubuntu-latest
     steps:
-    - name: Coveralls Finished
-      uses: AndreMiras/coveralls-python-action@develop
-      with:
-        parallel-finished: true
+      - name: Coveralls Finished
+        uses: AndreMiras/coveralls-python-action@develop
+        with:
+          parallel-finished: true
