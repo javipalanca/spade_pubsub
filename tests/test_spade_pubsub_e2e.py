@@ -22,7 +22,7 @@ EVENT_TIMEOUT = 5
 
 @pytest.fixture
 async def owner(server):
-    agent = PubSubAgentFactory(jid=OWNER_JID)
+    agent = PubSubAgentFactory(jid=OWNER_JID, port=server.client_port)
     await agent.start(auto_register=True)
     yield agent
     await agent.stop()
@@ -30,7 +30,7 @@ async def owner(server):
 
 @pytest.fixture
 async def subscriber(server):
-    agent = PubSubAgentFactory(jid=SUBSCRIBER_JID)
+    agent = PubSubAgentFactory(jid=SUBSCRIBER_JID, port=server.client_port)
     await agent.start(auto_register=True)
     yield agent
     await agent.stop()
