@@ -1,7 +1,8 @@
 # History
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-05)
 
+- Requires SPADE 4.2 (Python 3.11 to 3.14).
 - Fix publishing: the text payload was sent with a duplicated `xmlns`, so the server could not parse it and the
   request timed out. An XML element payload is now sent as it is.
 - Fix `get_node_subscriptions`: it asked for the agent's own subscriptions instead of the subscribers of the node
@@ -12,7 +13,6 @@
   list.
 - `publish` returns the ID of the item also when it is given.
 - The plugin hook no longer hides `AttributeError` raised inside the agent's hooks.
-- Python 3.11 to 3.14 (as SPADE 4.2).
 - Packaging with `pyproject.toml` and [uv](https://docs.astral.sh/uv/) (`uv.lock`): `setup.py`, `setup.cfg`,
   `requirements*.txt`, tox and Travis removed. The development and documentation dependencies are the `dev` and
   `docs` extras.

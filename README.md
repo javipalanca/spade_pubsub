@@ -48,7 +48,7 @@ or, with [uv](https://docs.astral.sh/uv/):
 uv add spade_pubsub
 ```
 
-SPADE PubSub requires Python 3.11 or later and SPADE 4.1.4 or later.
+SPADE PubSub requires Python 3.11 or later and SPADE 4.2 or later.
 
 ## Example
 

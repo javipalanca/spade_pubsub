@@ -1,6 +1,6 @@
 # Installation
 
-SPADE PubSub requires **Python 3.11 or later** (3.11 to 3.14 are supported) and [SPADE](https://spadeagents.eu) 4.1.4
+SPADE PubSub requires **Python 3.11 or later** (3.11 to 3.14 are supported) and [SPADE](https://spadeagents.eu) 4.2
 or later, which is installed with it. It works on Linux, macOS and Windows.
 
 ## Stable release

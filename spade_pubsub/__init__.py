@@ -2,7 +2,7 @@
 
 __author__ = """Javi Palanca"""
 __email__ = "jpalanca@dsic.upv.es"
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 from .pubsub import PubSubMixin
