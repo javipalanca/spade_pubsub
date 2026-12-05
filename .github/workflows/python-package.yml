@@ -14,7 +14,7 @@ on:
       - "**/*.rst"
   pull_request:
     branches:
-      - "*"
+      - "**"  # any base branch, also feature/... (a "*" does not match "/")
     paths-ignore:
       - "docs/**"
       - "**/*.md"
